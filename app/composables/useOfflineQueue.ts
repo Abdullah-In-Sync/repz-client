@@ -1,9 +1,11 @@
 import type { DraftSet } from '~/types/api'
 
 const KEY = 'repz-offline-sets'
+const DELETE_KEY = 'repz-offline-set-deletes'
 
 export interface QueuedSet {
   workoutId: string
+  localId?: string
   payload: Omit<
     DraftSet,
     | 'localId'
@@ -14,6 +16,11 @@ export interface QueuedSet {
     | 'is_load_based'
     | 'is_reps_based'
   >
+}
+
+export interface QueuedSetDelete {
+  workoutId: string
+  serverId: string
 }
 
 export const useOfflineQueue = () => {
@@ -30,12 +37,55 @@ export const useOfflineQueue = () => {
     localStorage.setItem(KEY, JSON.stringify(items))
   }
 
+  function readDeletes(): QueuedSetDelete[] {
+    if (!import.meta.client) return []
+    try {
+      return JSON.parse(localStorage.getItem(DELETE_KEY) || '[]') as QueuedSetDelete[]
+    } catch {
+      return []
+    }
+  }
+
+  function writeDeletes(items: QueuedSetDelete[]) {
+    localStorage.setItem(DELETE_KEY, JSON.stringify(items))
+  }
+
   function enqueue(item: QueuedSet) {
     write([...read(), item])
   }
 
+  function enqueueDelete(item: QueuedSetDelete) {
+    writeDeletes([...readDeletes(), item])
+  }
+
+  /** Drop a not-yet-synced set so it is never posted. */
+  function removeQueuedSet(localId: string) {
+    write(read().filter((item) => item.localId !== localId))
+  }
+
+  /** Keep a not-yet-synced set's set_number in step with the local list. */
+  function updateQueuedSetNumber(localId: string, setNumber: number) {
+    write(
+      read().map((item) =>
+        item.localId === localId ? { ...item, payload: { ...item.payload, set_number: setNumber } } : item,
+      ),
+    )
+  }
+
   async function flush() {
     const api = useApi()
+
+    const deletes = readDeletes()
+    const deleteLeftover: QueuedSetDelete[] = []
+    for (const item of deletes) {
+      try {
+        await api.del(`/workouts/${item.workoutId}/sets/${item.serverId}`)
+      } catch {
+        deleteLeftover.push(item)
+      }
+    }
+    writeDeletes(deleteLeftover)
+
     const items = read()
     const leftover: QueuedSet[] = []
     for (const item of items) {
@@ -48,5 +98,12 @@ export const useOfflineQueue = () => {
     write(leftover)
   }
 
-  return { read, enqueue, flush }
+  return {
+    read,
+    enqueue,
+    enqueueDelete,
+    removeQueuedSet,
+    updateQueuedSetNumber,
+    flush,
+  }
 }

@@ -179,6 +179,11 @@ async function toggleSetDone(set: DraftSet) {
   await workout.toggleSetDone(set.localId, !set.is_completed)
 }
 
+async function removeSet(set: DraftSet) {
+  if (set.is_completed && !window.confirm(`Remove set ${set.set_number}? It is already logged.`)) return
+  await workout.deleteSet(set.localId)
+}
+
 function openRpePicker(set: DraftSet) {
   rpePickerSetId.value = set.localId
 }
@@ -205,7 +210,7 @@ function strengthGridStyle(block: WorkoutBlock): string {
   const cols = ['2rem', 'minmax(4.5rem, 1.15fr)']
   if (block.is_load_based) cols.push('minmax(3.25rem, 0.85fr)')
   if (block.is_reps_based) cols.push('minmax(3.25rem, 0.85fr)')
-  cols.push('2.5rem', '2.75rem')
+  cols.push('2.5rem', '2.75rem', '2rem')
   return cols.join(' ')
 }
 
@@ -213,7 +218,7 @@ function cardioGridStyle(block: WorkoutBlock): string {
   const cols = ['2rem', 'minmax(4.5rem, 1.2fr)']
   if (block.is_distance_based) cols.push('minmax(3.5rem, 1fr)')
   if (block.is_time_based) cols.push('minmax(6.5rem, 1.6fr)')
-  cols.push('2.75rem')
+  cols.push('2.75rem', '2rem')
   return cols.join(' ')
 }
 
@@ -330,6 +335,7 @@ async function finish() {
           <span v-if="block.is_reps_based">Reps</span>
           <span class="text-center">RPE</span>
           <span aria-hidden="true" />
+          <span aria-hidden="true" />
         </div>
 
         <div
@@ -383,6 +389,11 @@ async function finish() {
           >
             ✓
           </button>
+          <button type="button" class="log-remove-btn" aria-label="Remove set" @click="removeSet(set)">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-4 w-4">
+              <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
+            </svg>
+          </button>
         </div>
 
         <button type="button" class="log-add-set mt-3" @click="workout.addSet(block.exercise_id)">
@@ -397,6 +408,7 @@ async function finish() {
           <span>Previous</span>
           <span v-if="block.is_distance_based">Km</span>
           <span v-if="block.is_time_based">Time</span>
+          <span aria-hidden="true" />
           <span aria-hidden="true" />
         </div>
 
@@ -444,6 +456,11 @@ async function finish() {
             @click="toggleSetDone(set)"
           >
             ✓
+          </button>
+          <button type="button" class="log-remove-btn" aria-label="Remove set" @click="removeSet(set)">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-4 w-4">
+              <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
+            </svg>
           </button>
         </div>
 
@@ -653,6 +670,21 @@ async function finish() {
 .log-check-btn--done {
   background: var(--success);
   color: #000;
+}
+
+.log-remove-btn {
+  display: grid;
+  height: 2.5rem;
+  width: 2rem;
+  place-items: center;
+  border-radius: 0.375rem;
+  color: var(--muted);
+}
+
+.log-remove-btn:hover,
+.log-remove-btn:focus-visible {
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.1);
 }
 
 .log-add-set {

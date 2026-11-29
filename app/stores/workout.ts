@@ -161,13 +161,13 @@ export const useWorkoutStore = defineStore('workout', {
           is_completed: true,
         }
         if (!navigator.onLine) {
-          queue.enqueue({ workoutId: this.session.id, payload })
+          queue.enqueue({ workoutId: this.session.id, localId: set.localId, payload })
         } else {
           try {
             const saved = await api.post<{ id: string }>(`/workouts/${this.session.id}/sets`, payload)
             set.serverId = saved.id
           } catch {
-            queue.enqueue({ workoutId: this.session.id, payload })
+            queue.enqueue({ workoutId: this.session.id, localId: set.localId, payload })
           }
         }
         if (block.rest_timer_enabled) {
@@ -177,15 +177,46 @@ export const useWorkoutStore = defineStore('workout', {
     },
     async deleteSet(localId: string) {
       const api = useApi()
+      const queue = useOfflineQueue()
       if (!this.session) return
+      const workoutId = this.session.id
       for (const block of this.blocks) {
         const idx = block.sets.findIndex((s) => s.localId === localId)
         if (idx < 0) continue
-        const set = block.sets[idx]
-        if (set?.serverId) {
-          await api.del(`/workouts/${this.session.id}/sets/${set.serverId}`)
-        }
+        const removed = block.sets[idx]
         block.sets.splice(idx, 1)
+        if (!removed) return
+
+        // Never post a set the user removed before it was synced.
+        queue.removeQueuedSet(removed.localId)
+
+        // Synced sets must also be removed on the server; retry later if that fails.
+        if (removed.serverId) {
+          let deleted = false
+          if (navigator.onLine) {
+            try {
+              await api.del(`/workouts/${workoutId}/sets/${removed.serverId}`)
+              deleted = true
+            } catch {
+              /* queued below */
+            }
+          }
+          if (!deleted) queue.enqueueDelete({ workoutId, serverId: removed.serverId })
+        }
+
+        // Close the gap so set numbers stay 1..n and "+ Add Set" stays unique.
+        block.sets.forEach((set, i) => {
+          const setNumber = i + 1
+          if (set.set_number === setNumber) return
+          set.set_number = setNumber
+          queue.updateQueuedSetNumber(set.localId, setNumber)
+          if (set.serverId && navigator.onLine) {
+            api.patch(`/workouts/${workoutId}/sets/${set.serverId}`, { set_number: setNumber }).catch(() => {
+              /* local numbering is still correct */
+            })
+          }
+        })
+        return
       }
     },
     async finish() {
