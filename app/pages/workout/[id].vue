@@ -107,6 +107,74 @@ function setInputClass(done: boolean) {
     : 'log-input'
 }
 
+// Stopwatch modal (time-based sets)
+const stopwatchSetId = ref<string | null>(null)
+const stopwatchRunning = ref(false)
+const stopwatchMs = ref(0)
+let stopwatchInterval: ReturnType<typeof setInterval> | null = null
+let stopwatchSegmentStart = 0
+let stopwatchAccumulated = 0
+
+const stopwatchSeconds = computed(() => Math.floor(stopwatchMs.value / 1000))
+
+function clearStopwatchInterval() {
+  if (stopwatchInterval) clearInterval(stopwatchInterval)
+  stopwatchInterval = null
+}
+
+function pauseStopwatch() {
+  if (!stopwatchRunning.value) return
+  stopwatchAccumulated += Date.now() - stopwatchSegmentStart
+  stopwatchMs.value = stopwatchAccumulated
+  stopwatchRunning.value = false
+  clearStopwatchInterval()
+}
+
+function startStopwatch() {
+  if (stopwatchRunning.value) return
+  stopwatchSegmentStart = Date.now()
+  stopwatchRunning.value = true
+  stopwatchInterval = setInterval(() => {
+    stopwatchMs.value = stopwatchAccumulated + (Date.now() - stopwatchSegmentStart)
+  }, 100)
+}
+
+function resetStopwatch() {
+  clearStopwatchInterval()
+  stopwatchRunning.value = false
+  stopwatchAccumulated = 0
+  stopwatchMs.value = 0
+}
+
+function openStopwatch(set: DraftSet) {
+  resetStopwatch()
+  stopwatchSetId.value = set.localId
+}
+
+function closeStopwatch() {
+  resetStopwatch()
+  stopwatchSetId.value = null
+}
+
+function stopwatchSet(): DraftSet | null {
+  if (!stopwatchSetId.value) return null
+  for (const block of workout.blocks) {
+    const found = block.sets.find((s) => s.localId === stopwatchSetId.value)
+    if (found) return found
+  }
+  return null
+}
+
+function logStopwatch() {
+  pauseStopwatch()
+  const set = stopwatchSet()
+  const seconds = Math.floor(stopwatchAccumulated / 1000)
+  if (set && seconds > 0) set.duration_seconds = seconds
+  closeStopwatch()
+}
+
+onBeforeUnmount(clearStopwatchInterval)
+
 async function toggleSetDone(set: DraftSet) {
   await workout.toggleSetDone(set.localId, !set.is_completed)
 }
@@ -144,7 +212,7 @@ function strengthGridStyle(block: WorkoutBlock): string {
 function cardioGridStyle(block: WorkoutBlock): string {
   const cols = ['2rem', 'minmax(4.5rem, 1.2fr)']
   if (block.is_distance_based) cols.push('minmax(3.5rem, 1fr)')
-  if (block.is_time_based) cols.push('minmax(3.5rem, 1fr)')
+  if (block.is_time_based) cols.push('minmax(6.5rem, 1.6fr)')
   cols.push('2.75rem')
   return cols.join(' ')
 }
@@ -351,11 +419,24 @@ async function finish() {
             min="0"
             placeholder="0"
           />
-          <DurationInput
-            v-if="block.is_time_based"
-            v-model="set.duration_seconds"
-            :input-class="`${setInputClass(set.is_completed)} text-center tabular-nums`"
-          />
+          <div v-if="block.is_time_based" class="flex min-w-0 items-center gap-1">
+            <DurationInput
+              v-model="set.duration_seconds"
+              class="min-w-0 flex-1"
+              :input-class="`${setInputClass(set.is_completed)} text-center tabular-nums`"
+            />
+            <button
+              v-if="!set.is_completed"
+              type="button"
+              class="log-stopwatch-btn"
+              aria-label="Open stopwatch"
+              @click="openStopwatch(set)"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-4 w-4">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+            </button>
+          </div>
           <button
             type="button"
             class="log-check-btn"
@@ -407,6 +488,53 @@ async function finish() {
             @click="rpePickerSet()!.rpe = null; rpePickerSetId = null"
           >
             Clear RPE
+          </button>
+        </div>
+      </div>
+    </Teleport>
+
+    <!-- Stopwatch modal -->
+    <Teleport to="body">
+      <div
+        v-if="stopwatchSetId && stopwatchSet()"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-6"
+        @click.self="closeStopwatch"
+      >
+        <div class="w-full max-w-sm rounded-2xl bg-[var(--surface)] p-6 text-center">
+          <p class="text-sm font-semibold text-[var(--muted)]">
+            Set {{ stopwatchSet()!.set_number }} stopwatch
+          </p>
+          <p class="my-6 text-6xl font-bold tabular-nums text-[var(--accent-2)]">
+            {{ fmt(stopwatchSeconds) }}
+          </p>
+          <div class="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              class="rounded-xl py-3 text-sm font-bold"
+              :class="stopwatchRunning ? 'bg-[var(--surface-2)] text-[var(--text)]' : 'bg-[var(--accent-2)] text-black'"
+              @click="stopwatchRunning ? pauseStopwatch() : startStopwatch()"
+            >
+              {{ stopwatchRunning ? 'Pause' : stopwatchMs > 0 ? 'Resume' : 'Start' }}
+            </button>
+            <button
+              type="button"
+              class="rounded-xl bg-[var(--surface-2)] py-3 text-sm font-semibold text-[var(--text)] disabled:opacity-40"
+              :disabled="stopwatchMs === 0"
+              @click="resetStopwatch"
+            >
+              Reset
+            </button>
+          </div>
+          <button
+            type="button"
+            class="mt-3 w-full rounded-xl bg-[var(--success)] py-3 text-sm font-bold text-black disabled:opacity-40"
+            :disabled="stopwatchSeconds === 0"
+            @click="logStopwatch"
+          >
+            Log time
+          </button>
+          <button type="button" class="mt-2 w-full py-2 text-sm text-[var(--muted)]" @click="closeStopwatch">
+            Cancel
           </button>
         </div>
       </div>
@@ -509,6 +637,17 @@ async function finish() {
   font-size: 1.1rem;
   font-weight: 700;
   color: var(--muted);
+}
+
+.log-stopwatch-btn {
+  display: grid;
+  height: 2.5rem;
+  width: 2.5rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 0.375rem;
+  background: var(--surface-2);
+  color: var(--accent-2);
 }
 
 .log-check-btn--done {

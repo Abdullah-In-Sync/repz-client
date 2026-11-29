@@ -274,7 +274,7 @@ async function save() {
 </script>
 
 <template>
-  <div v-if="store.draft && draftReady" class="mx-auto grid max-w-2xl gap-4 pb-24">
+  <div v-if="store.draft && draftReady" class="mx-auto grid w-full min-w-0 max-w-2xl grid-cols-[minmax(0,1fr)] gap-4 pb-24">
     <div class="flex items-center justify-between">
       <button class="btn-ghost -ml-2" @click="navigateTo('/routines')">← Cancel</button>
       <h1 class="text-lg font-semibold">
@@ -294,11 +294,11 @@ async function save() {
       @keydown.enter.prevent="save"
     />
 
-    <div class="grid gap-4">
+    <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
       <article
         v-for="(item, i) in store.draft.exercises"
         :key="item.exercise_id + i"
-        class="card p-4"
+        class="card min-w-0 p-4"
       >
         <div class="flex items-start gap-3">
           <div class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--surface)]">
@@ -362,12 +362,12 @@ async function save() {
         <!-- Cardio targets -->
         <template v-if="isCardio(item.exercise_id)">
           <div
-            class="mt-4 grid gap-2 px-1 text-xs font-medium uppercase tracking-wide text-[var(--muted)]"
+            class="mt-4 grid min-w-0 gap-2 px-1 text-[11px] sm:text-xs [&>span]:truncate font-medium uppercase tracking-wide text-[var(--muted)]"
             :class="
               exerciseFor(item.exercise_id)?.is_time_based &&
                 exerciseFor(item.exercise_id)?.is_distance_based
-                ? 'grid-cols-[48px_1fr_1fr_1fr]'
-                : 'grid-cols-[48px_1fr_1fr]'
+                ? 'grid-cols-[40px_repeat(3,minmax(0,1fr))]'
+                : 'grid-cols-[40px_repeat(2,minmax(0,1fr))]'
             "
           >
             <span>Set</span>
@@ -379,12 +379,12 @@ async function save() {
           <div
             v-for="(set, setIndex) in item.set_targets"
             :key="setIndex"
-            class="mt-2 grid gap-2"
+            class="mt-2 grid min-w-0 gap-2"
             :class="
               exerciseFor(item.exercise_id)?.is_time_based &&
                 exerciseFor(item.exercise_id)?.is_distance_based
-                ? 'grid-cols-[48px_1fr_1fr_1fr]'
-                : 'grid-cols-[48px_1fr_1fr]'
+                ? 'grid-cols-[40px_repeat(3,minmax(0,1fr))]'
+                : 'grid-cols-[40px_repeat(2,minmax(0,1fr))]'
             "
           >
             <div class="grid h-11 place-items-center rounded-lg bg-[var(--surface)] font-semibold">
@@ -393,13 +393,13 @@ async function save() {
             <DurationInput
               v-if="exerciseFor(item.exercise_id)?.is_time_based"
               v-model="set.duration_seconds"
-              input-class="input h-11 text-center tabular-nums"
+              input-class="input h-11 min-w-0 px-1 text-center tabular-nums"
               placeholder="20:00"
             />
             <input
               v-if="exerciseFor(item.exercise_id)?.is_distance_based"
               v-model.number="set.distance_km"
-              class="input h-11 text-center tabular-nums"
+              class="input h-11 min-w-0 px-1 text-center tabular-nums"
               type="number"
               min="0"
               step="0.1"
@@ -410,7 +410,7 @@ async function save() {
                 v-model.number="set.rest_seconds"
                 type="number"
                 min="0"
-                class="input h-11 text-center"
+                class="input h-11 min-w-0 px-1 text-center"
                 placeholder="60"
               />
               <button
@@ -431,13 +431,13 @@ async function save() {
         <!-- Strength targets -->
         <template v-else>
           <div
-            class="mt-4 grid gap-2 px-1 text-xs font-medium uppercase tracking-wide text-[var(--muted)]"
+            class="mt-4 grid min-w-0 gap-2 px-1 text-[11px] sm:text-xs [&>span]:truncate font-medium uppercase tracking-wide text-[var(--muted)]"
             :class="
               showLoad(item.exercise_id) && showReps(item.exercise_id)
-                ? 'grid-cols-[48px_1fr_1fr_1fr]'
+                ? 'grid-cols-[40px_repeat(3,minmax(0,1fr))]'
                 : showLoad(item.exercise_id)
-                  ? 'grid-cols-[48px_1fr_1fr]'
-                  : 'grid-cols-[48px_1fr_1fr]'
+                  ? 'grid-cols-[40px_repeat(2,minmax(0,1fr))]'
+                  : 'grid-cols-[40px_repeat(2,minmax(0,1fr))]'
             "
           >
             <span>Set</span>
@@ -449,13 +449,13 @@ async function save() {
           <div
             v-for="(set, setIndex) in item.set_targets"
             :key="setIndex"
-            class="mt-2 grid gap-2"
+            class="mt-2 grid min-w-0 gap-2"
             :class="
               showLoad(item.exercise_id) && showReps(item.exercise_id)
-                ? 'grid-cols-[48px_1fr_1fr_1fr]'
+                ? 'grid-cols-[40px_repeat(3,minmax(0,1fr))]'
                 : showLoad(item.exercise_id)
-                  ? 'grid-cols-[48px_1fr_1fr]'
-                  : 'grid-cols-[48px_1fr_1fr]'
+                  ? 'grid-cols-[40px_repeat(2,minmax(0,1fr))]'
+                  : 'grid-cols-[40px_repeat(2,minmax(0,1fr))]'
             "
           >
             <div class="grid h-11 place-items-center rounded-lg bg-[var(--surface)] font-semibold">
@@ -464,12 +464,12 @@ async function save() {
             <input
               v-if="showReps(item.exercise_id)"
               v-model="set.reps_range"
-              class="input h-11 text-center"
+              class="input h-11 min-w-0 px-1 text-center"
               placeholder="8-12"
             />
             <input
               v-if="showLoad(item.exercise_id)"
-              class="input h-11 text-center"
+              class="input h-11 min-w-0 px-1 text-center"
               type="number"
               min="0"
               step="0.5"
@@ -482,7 +482,7 @@ async function save() {
                 v-model.number="set.rest_seconds"
                 type="number"
                 min="0"
-                class="input h-11 text-center"
+                class="input h-11 min-w-0 px-1 text-center"
                 placeholder="90"
               />
               <button

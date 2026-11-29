@@ -7,15 +7,17 @@ import {
 
 const model = defineModel<number | null>({ default: null })
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     placeholder?: string
     inputClass?: string
+    readonly?: boolean
   }>(),
   { placeholder: '00:00', inputClass: 'input mt-1 text-center tabular-nums' },
 )
 
 function onKeydown(event: KeyboardEvent) {
+  if (props.readonly) return
   if (event.key >= '0' && event.key <= '9') {
     event.preventDefault()
     model.value = appendDurationDigit(model.value, Number(event.key))
@@ -29,6 +31,7 @@ function onKeydown(event: KeyboardEvent) {
 
 function onPaste(event: ClipboardEvent) {
   event.preventDefault()
+  if (props.readonly) return
   const text = event.clipboardData?.getData('text') ?? ''
   const match = text.trim().match(/^(\d{1,2}):(\d{2})$/)
   if (!match) return
@@ -47,6 +50,7 @@ function onPaste(event: ClipboardEvent) {
     inputmode="numeric"
     autocomplete="off"
     :placeholder="placeholder"
+    :readonly="readonly"
     :value="formatDurationMmSs(model)"
     @keydown="onKeydown"
     @paste="onPaste"
